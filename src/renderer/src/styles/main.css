@@ -97,6 +97,21 @@ body {
   user-select: text;
 }
 
+.source-input {
+  width: 100%;
+  min-height: 0;
+  display: block;
+  border: 0;
+  outline: none;
+  resize: none;
+  background: #fff;
+}
+
+.source-input::placeholder {
+  color: #b8b6b1;
+  font-style: italic;
+}
+
 .preview-content {
   flex: 1;
   overflow-y: auto;

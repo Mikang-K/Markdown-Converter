@@ -1,11 +1,14 @@
 const ALLOWED_EXTENSIONS = ['md', 'markdown'];
+const INPUT_DEBOUNCE_MS = 120;
 
 export class SplitPane {
   constructor(container) {
     this.container = container;
     this._markdown = '';
     this._html = '';
+    this._inputTimer = null;
     this._render();
+    this._bindInput();
     this._bindDragDrop();
   }
 
@@ -14,7 +17,12 @@ export class SplitPane {
       <div class="split-pane" id="split-pane-inner">
         <div class="source-pane">
           <div class="pane-header">원본 마크다운</div>
-          <pre class="source-content" id="source-content"><span class="empty-hint">파일을 열면 여기에 마크다운이 표시됩니다</span></pre>
+          <textarea
+            class="source-content source-input"
+            id="source-content"
+            spellcheck="false"
+            placeholder="마크다운을 붙여넣거나 입력하세요. 파일을 드래그해도 됩니다."
+          ></textarea>
         </div>
         <div class="divider"></div>
         <div class="preview-pane">
@@ -27,17 +35,36 @@ export class SplitPane {
     `;
   }
 
-  update(markdown, html) {
+  update(markdown, html, { syncSource = true } = {}) {
     this._markdown = markdown;
     this._html = html;
+
     const sourceEl = this.container.querySelector('#source-content');
     const previewEl = this.container.querySelector('#preview-content');
-    sourceEl.textContent = markdown;
-    previewEl.innerHTML = html;
+
+    if (syncSource && sourceEl.value !== markdown) {
+      sourceEl.value = markdown;
+    }
+
+    previewEl.innerHTML = html || '<div class="empty-hint">Notion 블록으로 변환된 결과가 여기에 표시됩니다</div>';
   }
 
   getHtml() { return this._html; }
   getMarkdown() { return this._markdown; }
+
+  _bindInput() {
+    const sourceEl = this.container.querySelector('#source-content');
+
+    sourceEl.addEventListener('input', () => {
+      window.clearTimeout(this._inputTimer);
+      this._inputTimer = window.setTimeout(() => {
+        this.container.dispatchEvent(new CustomEvent('markdowninput', {
+          detail: { markdown: sourceEl.value },
+          bubbles: true,
+        }));
+      }, INPUT_DEBOUNCE_MS);
+    });
+  }
 
   _bindDragDrop() {
     const pane = this.container.querySelector('#split-pane-inner');
@@ -57,12 +84,12 @@ export class SplitPane {
       e.preventDefault();
       pane.classList.remove('drag-over');
 
-      const file = e.dataTransfer?.files[0];
+      const file = e.dataTransfer?.files?.[0];
       if (!file) return;
 
       const ext = file.name.split('.').pop().toLowerCase();
       if (!ALLOWED_EXTENSIONS.includes(ext)) {
-        this._showToast('마크다운 파일(.md)만 지원합니다', 'error');
+        this._showToast('마크다운 파일(.md, .markdown)만 지원합니다', 'error');
         return;
       }
 

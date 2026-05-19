@@ -1,8 +1,8 @@
 const STATE = {
-  idle:    { label: '📋 Notion에 복사', feedback: '',            cls: '' },
-  copying: { label: '복사 중...',        feedback: '',            cls: 'loading' },
-  success: { label: '📋 Notion에 복사', feedback: '✅ 복사됨!',  cls: 'success' },
-  error:   { label: '📋 Notion에 복사', feedback: '❌ 복사 실패', cls: 'error' },
+  idle: { label: 'Notion에 복사', feedback: '', cls: '' },
+  copying: { label: '복사 중...', feedback: '', cls: 'loading' },
+  success: { label: 'Notion에 복사', feedback: '복사 완료', cls: 'success' },
+  error: { label: 'Notion에 복사', feedback: '복사 실패', cls: 'error' },
 };
 
 export class CopyButton {
@@ -18,7 +18,7 @@ export class CopyButton {
   _render() {
     this.container.innerHTML = `
       <div class="copy-bar">
-        <button id="copy-btn" class="btn btn-copy" disabled>📋 Notion에 복사</button>
+        <button id="copy-btn" class="btn btn-copy" disabled>Notion에 복사</button>
         <span id="copy-feedback" class="copy-feedback"></span>
       </div>
     `;
@@ -53,6 +53,6 @@ export class CopyButton {
     feedback.textContent = s.feedback;
   }
 
-  enable()  { this.container.querySelector('#copy-btn').disabled = false; }
+  enable() { this.container.querySelector('#copy-btn').disabled = false; }
   disable() { this.container.querySelector('#copy-btn').disabled = true; }
 }
