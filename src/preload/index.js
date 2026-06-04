@@ -4,4 +4,5 @@ import { contextBridge, ipcRenderer } from 'electron';
 contextBridge.exposeInMainWorld('api', {
   openFile: () => ipcRenderer.invoke('file:open-dialog'),
   copyHtml: (html, text) => ipcRenderer.invoke('clipboard:write', { html, text }),
+  exportPdf: (suggestedName) => ipcRenderer.invoke('pdf:export', { suggestedName }),
 });

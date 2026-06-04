@@ -53,6 +53,12 @@ body {
 .btn-copy.btn-success  { background: #3abf75; }
 .btn-copy.btn-error    { background: #e35b5b; }
 
+.btn-pdf               { background: #37352f; color: #fff; padding: 10px 28px; font-size: 15px; }
+.btn-pdf:hover:not(:disabled)     { background: #57554f; }
+.btn-pdf.btn-loading   { background: #6b6b6b; cursor: not-allowed; }
+.btn-pdf.btn-success   { background: #3abf75; }
+.btn-pdf.btn-error     { background: #e35b5b; }
+
 /* ──────────────── Split Pane ──────────────── */
 .split-pane {
   flex: 1;
@@ -180,17 +186,23 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 14px;
+  gap: 28px;
   height: 64px;
   border-top: 1px solid #e3e2e0;
   background: #fbfaf9;
   flex-shrink: 0;
 }
 
-.copy-feedback {
+.action-control {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.action-feedback {
   font-size: 14px;
   font-weight: 500;
-  min-width: 100px;
+  min-width: 90px;
 }
 
 /* ──────────────── Toast ──────────────── */
@@ -214,4 +226,77 @@ body {
 @keyframes toast-in {
   from { opacity: 0; transform: translateX(-50%) translateY(8px); }
   to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 18mm 16mm;
+}
+
+@media print {
+  *, *::before, *::after {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  html, body {
+    display: block;
+    height: auto;
+    overflow: visible;
+    background: #fff;
+    user-select: text;
+  }
+
+  #file-bar, #copy-bar, .source-pane, .divider, .pane-header {
+    display: none !important;
+  }
+
+  #split-pane, .split-pane, .preview-pane, .preview-content {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  #split-pane, .split-pane {
+    width: auto !important;
+  }
+
+  .preview-content {
+    padding: 0;
+  }
+
+  .preview-content h1,
+  .preview-content h2,
+  .preview-content h3 {
+    break-after: avoid-page;
+  }
+
+  .preview-content blockquote,
+  .preview-content tr {
+    break-inside: avoid;
+  }
+
+  .preview-content pre {
+    break-inside: auto;
+    overflow: visible;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .preview-content table {
+    table-layout: fixed;
+    width: 100%;
+  }
+
+  .preview-content thead {
+    display: table-header-group;
+  }
+
+  .preview-content th,
+  .preview-content td,
+  .preview-content a {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
 }

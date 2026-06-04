@@ -17,10 +17,8 @@ export class CopyButton {
 
   _render() {
     this.container.innerHTML = `
-      <div class="copy-bar">
-        <button id="copy-btn" class="btn btn-copy" disabled>Notion에 복사</button>
-        <span id="copy-feedback" class="copy-feedback"></span>
-      </div>
+      <button id="copy-btn" class="btn btn-copy" disabled>Notion에 복사</button>
+      <span id="copy-feedback" class="action-feedback"></span>
     `;
   }
 
