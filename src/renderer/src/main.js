@@ -3,7 +3,7 @@ import { FileBar } from './components/FileBar.js';
 import { SplitPane } from './components/SplitPane.js';
 import { CopyButton } from './components/CopyButton.js';
 import { PdfButton } from './components/PdfButton.js';
-import { convertMarkdown } from './converter/index.js';
+import { convertMarkdown, stripMarkdownImages } from './converter/index.js';
 
 const encoder = new TextEncoder();
 const DEFAULT_PDF_NAME = 'markdown-document.pdf';
@@ -28,8 +28,8 @@ function init() {
   `;
 
   const copyButton = new CopyButton(copyBarEl.querySelector('#copy-action'), {
-    getHtml: () => splitPane.getHtml(),
-    getMarkdown: () => splitPane.getMarkdown(),
+    getHtml: () => convertMarkdown(splitPane.getMarkdown(), { imageMode: 'omit' }),
+    getMarkdown: () => stripMarkdownImages(splitPane.getMarkdown()),
   });
 
   const pdfButton = new PdfButton(copyBarEl.querySelector('#pdf-action'), {
@@ -38,7 +38,13 @@ function init() {
   });
 
   const loadMarkdown = (markdown, source = {}) => {
-    const html = convertMarkdown(markdown);
+    if (source.type === 'file') {
+      splitPane.clearImageAssets();
+    }
+
+    const html = convertMarkdown(markdown, {
+      resolveImageHref: (href) => splitPane.resolveImageHref(href),
+    });
     splitPane.update(markdown, html, { syncSource: source.syncSource !== false });
 
     if (html) {
@@ -62,6 +68,9 @@ function init() {
   const fileBar = new FileBar(fileBarEl, {
     onFileLoad: ({ markdown, filename, size }) => {
       loadMarkdown(markdown, { type: 'file', filename, size });
+    },
+    onImageUrlInsert: ({ url, alt }) => {
+      splitPane.insertImageUrl(url, alt);
     },
   });
 

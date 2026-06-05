@@ -1,7 +1,8 @@
 export class FileBar {
-  constructor(container, { onFileLoad }) {
+  constructor(container, { onFileLoad, onImageUrlInsert = () => {} }) {
     this.container = container;
     this.onFileLoad = onFileLoad;
+    this.onImageUrlInsert = onImageUrlInsert;
     this._render();
     this._bindEvents();
   }
@@ -16,6 +17,23 @@ export class FileBar {
   }
 
   _bindEvents() {
+    const imageButton = document.createElement('button');
+    imageButton.id = 'insert-image-btn';
+    imageButton.className = 'btn btn-secondary';
+    imageButton.textContent = 'Insert image URL';
+    this.container.querySelector('#file-info').before(imageButton);
+
+    const imageForm = document.createElement('form');
+    imageForm.className = 'image-url-form';
+    imageForm.hidden = true;
+    imageForm.innerHTML = `
+      <input id="image-url-input" class="image-url-input" type="url" placeholder="https://example.com/image.png" required>
+      <input id="image-alt-input" class="image-alt-input" type="text" placeholder="Alt text" value="image">
+      <button class="btn btn-primary" type="submit">Insert</button>
+      <button id="cancel-image-url-btn" class="btn btn-secondary" type="button">Cancel</button>
+    `;
+    imageButton.after(imageForm);
+
     this.container.querySelector('#open-btn').addEventListener('click', async () => {
       const result = await window.api.openFile();
       if (!result) return;
@@ -24,6 +42,27 @@ export class FileBar {
         return;
       }
       this.onFileLoad(result);
+    });
+
+    imageButton.addEventListener('click', () => {
+      imageForm.hidden = !imageForm.hidden;
+      if (!imageForm.hidden) {
+        imageForm.querySelector('#image-url-input').focus();
+      }
+    });
+
+    imageForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      const urlInput = imageForm.querySelector('#image-url-input');
+      const altInput = imageForm.querySelector('#image-alt-input');
+      this.onImageUrlInsert({ url: urlInput.value, alt: altInput.value || 'image' });
+      urlInput.value = '';
+      altInput.value = 'image';
+      imageForm.hidden = true;
+    });
+
+    imageForm.querySelector('#cancel-image-url-btn').addEventListener('click', () => {
+      imageForm.hidden = true;
     });
   }
 

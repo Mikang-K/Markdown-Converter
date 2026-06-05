@@ -1,5 +1,19 @@
-const ALLOWED_EXTENSIONS = ['md', 'markdown'];
+const ALLOWED_MARKDOWN_EXTENSIONS = ['md', 'markdown'];
+const ALLOWED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 const INPUT_DEBOUNCE_MS = 120;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+const IMAGE_REF_PREFIX = 'mdc-image:';
+
+function sanitizeMarkdownAlt(text) {
+  return String(text || 'image')
+    .replace(/\.[^.]+$/, '')
+    .replace(/[\r\n[\]]+/g, ' ')
+    .trim() || 'image';
+}
+
+function isSupportedImageFile(file) {
+  return ALLOWED_IMAGE_TYPES.includes(file.type);
+}
 
 export class SplitPane {
   constructor(container) {
@@ -7,6 +21,8 @@ export class SplitPane {
     this._markdown = '';
     this._html = '';
     this._inputTimer = null;
+    this._imageAssets = new Map();
+    this._imageAssetCounter = 0;
     this._render();
     this._bindInput();
     this._bindDragDrop();
@@ -52,17 +68,92 @@ export class SplitPane {
   getHtml() { return this._html; }
   getMarkdown() { return this._markdown; }
 
+  clearImageAssets() {
+    this._imageAssets.clear();
+    this._imageAssetCounter = 0;
+  }
+
+  resolveImageHref(href) {
+    if (typeof href !== 'string' || !href.startsWith(IMAGE_REF_PREFIX)) return null;
+    const asset = this._imageAssets.get(href);
+    return asset?.dataUrl || asset?.href || null;
+  }
+
+  insertImageUrl(url, alt = 'image') {
+    const href = typeof url === 'string' ? url.trim() : '';
+    if (!href) return false;
+
+    this._insertImageReference({
+      sourceType: 'url',
+      href,
+      alt,
+      filename: href,
+    });
+    return true;
+  }
+
+  insertImageAsset(dataUrl, filename = 'image') {
+    this._insertImageReference({
+      sourceType: 'file',
+      dataUrl,
+      filename,
+      alt: filename,
+    });
+  }
+
+  _insertImageReference({
+    sourceType,
+    href = null,
+    dataUrl = null,
+    filename = 'image',
+    alt = 'image',
+  }) {
+    const id = `${IMAGE_REF_PREFIX}${Date.now()}-${this._imageAssetCounter += 1}`;
+    const markdownAlt = sanitizeMarkdownAlt(alt || filename);
+
+    this._imageAssets.set(id, {
+      sourceType,
+      href,
+      dataUrl,
+      filename,
+      alt: markdownAlt,
+    });
+    this.insertMarkdown(`![${markdownAlt}](${id})`);
+  }
+
+  insertMarkdown(markdownSnippet) {
+    const sourceEl = this.container.querySelector('#source-content');
+    const start = sourceEl.selectionStart ?? sourceEl.value.length;
+    const end = sourceEl.selectionEnd ?? sourceEl.value.length;
+    const before = sourceEl.value.slice(0, start);
+    const after = sourceEl.value.slice(end);
+    const prefix = before && !before.endsWith('\n') ? '\n' : '';
+    const suffix = after && !after.startsWith('\n') ? '\n' : '';
+    const insertion = `${prefix}${markdownSnippet}${suffix}`;
+
+    sourceEl.value = `${before}${insertion}${after}`;
+    const cursor = before.length + insertion.length;
+    sourceEl.focus();
+    sourceEl.setSelectionRange(cursor, cursor);
+    this._emitMarkdownInput(sourceEl.value);
+  }
+
   _bindInput() {
     const sourceEl = this.container.querySelector('#source-content');
 
     sourceEl.addEventListener('input', () => {
       window.clearTimeout(this._inputTimer);
       this._inputTimer = window.setTimeout(() => {
-        this.container.dispatchEvent(new CustomEvent('markdowninput', {
-          detail: { markdown: sourceEl.value },
-          bubbles: true,
-        }));
+        this._emitMarkdownInput(sourceEl.value);
       }, INPUT_DEBOUNCE_MS);
+    });
+
+    sourceEl.addEventListener('paste', (e) => {
+      const imageFile = Array.from(e.clipboardData?.files || []).find(isSupportedImageFile);
+      if (!imageFile) return;
+
+      e.preventDefault();
+      this._insertImageFile(imageFile);
     });
   }
 
@@ -87,8 +178,13 @@ export class SplitPane {
       const file = e.dataTransfer?.files?.[0];
       if (!file) return;
 
+      if (isSupportedImageFile(file)) {
+        this._insertImageFile(file);
+        return;
+      }
+
       const ext = file.name.split('.').pop().toLowerCase();
-      if (!ALLOWED_EXTENSIONS.includes(ext)) {
+      if (!ALLOWED_MARKDOWN_EXTENSIONS.includes(ext)) {
         this._showToast('마크다운 파일(.md, .markdown)만 지원합니다', 'error');
         return;
       }
@@ -102,6 +198,30 @@ export class SplitPane {
       };
       reader.readAsText(file);
     });
+  }
+
+  _emitMarkdownInput(markdown) {
+    this.container.dispatchEvent(new CustomEvent('markdowninput', {
+      detail: { markdown },
+      bubbles: true,
+    }));
+  }
+
+  _insertImageFile(file) {
+    if (file.size > MAX_IMAGE_BYTES) {
+      this._showToast('Image files must be 5 MB or smaller.', 'error');
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      this.insertImageAsset(ev.target.result, file.name);
+      this._showToast('Image inserted into markdown.', 'info');
+    };
+    reader.onerror = () => {
+      this._showToast('Could not read image file.', 'error');
+    };
+    reader.readAsDataURL(file);
   }
 
   _showToast(message, type = 'error') {

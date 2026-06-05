@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { convertMarkdown } from '../../src/renderer/src/converter/index.js';
+import { convertMarkdown, stripMarkdownImages } from '../../src/renderer/src/converter/index.js';
 
 describe('convertMarkdown — notionRenderer', () => {
   describe('Headings', () => {
@@ -90,6 +90,89 @@ describe('convertMarkdown — notionRenderer', () => {
       expect(result).toContain('<tbody>');
       expect(result).toContain('이름');
       expect(result).toContain('철수');
+    });
+  });
+
+  describe('Images', () => {
+    it('converts https images', () => {
+      const result = convertMarkdown('![Diagram](https://example.com/diagram.png)');
+      expect(result).toContain('<img');
+      expect(result).toContain('src="https://example.com/diagram.png"');
+      expect(result).toContain('alt="Diagram"');
+    });
+
+    it('converts supported data URL images', () => {
+      const result = convertMarkdown('![Pasted](data:image/png;base64,iVBORw0KGgo=)');
+      expect(result).toContain('src="data:image/png;base64,iVBORw0KGgo="');
+    });
+
+    it('omits unsafe image protocols', () => {
+      const result = convertMarkdown('![Bad](javascript:alert(1))');
+      expect(result).not.toContain('<img');
+      expect(result).not.toContain('javascript:');
+    });
+
+    it('resolves local image references while rendering', () => {
+      const result = convertMarkdown('![Local](mdc-image:1)', {
+        resolveImageHref: (href) => href === 'mdc-image:1'
+          ? 'data:image/png;base64,iVBORw0KGgo='
+          : null,
+      });
+      expect(result).toContain('src="data:image/png;base64,iVBORw0KGgo="');
+      expect(result).toContain('alt="Local"');
+    });
+
+    it('resolves image references to URLs while rendering', () => {
+      const result = convertMarkdown('![Remote](mdc-image:remote)', {
+        resolveImageHref: (href) => href === 'mdc-image:remote'
+          ? 'https://example.com/remote.png'
+          : null,
+      });
+      expect(result).toContain('src="https://example.com/remote.png"');
+      expect(result).not.toContain('mdc-image:remote');
+    });
+
+    it('omits images for Notion copy mode', () => {
+      const result = convertMarkdown('before ![Remote](mdc-image:remote) after', {
+        imageMode: 'omit',
+        resolveImageHref: () => 'https://example.com/remote.png',
+      });
+      expect(result).not.toContain('<img');
+      expect(result).not.toContain('https://example.com/remote.png');
+      expect(result).not.toContain('mdc-image:remote');
+      expect(result).toContain('before  after');
+    });
+
+    it('renders images again after omit mode', () => {
+      convertMarkdown('![Remote](mdc-image:remote)', { imageMode: 'omit' });
+      const result = convertMarkdown('![Remote](https://example.com/remote.png)');
+      expect(result).toContain('<img');
+      expect(result).toContain('src="https://example.com/remote.png"');
+    });
+
+    it('omits unresolved local image references', () => {
+      const result = convertMarkdown('![Missing](mdc-image:missing)');
+      expect(result).not.toContain('<img');
+      expect(result).not.toContain('mdc-image:missing');
+    });
+
+    it('escapes image attributes', () => {
+      const result = convertMarkdown('![A "quote"](https://example.com/a?x=1&y=2 "T <x>")');
+      expect(result).toContain('alt="A &quot;quote&quot;"');
+      expect(result).toContain('src="https://example.com/a?x=1&amp;y=2"');
+      expect(result).toContain('title="T &lt;x&gt;"');
+    });
+  });
+
+  describe('stripMarkdownImages', () => {
+    it('removes internal image references from plain text markdown', () => {
+      const markdown = 'before\n\n![Local](mdc-image:1)\n\nafter';
+      expect(stripMarkdownImages(markdown)).toBe('before\n\nafter');
+    });
+
+    it('removes URL images from plain text markdown', () => {
+      const markdown = 'before ![Remote](https://example.com/image.png) after';
+      expect(stripMarkdownImages(markdown)).toBe('before  after');
     });
   });
 

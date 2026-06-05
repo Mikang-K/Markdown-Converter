@@ -1,7 +1,34 @@
 // Design Ref: §3.7 — maps each markdown token to Notion-compatible HTML
 // Notion reads text/html from clipboard and converts these tags to its own block types
 // Note: marked v9.x uses positional arguments, not destructured objects
-export const notionRenderer = {
+const SAFE_DATA_IMAGE = /^data:image\/(?:png|jpe?g|gif|webp);base64,[a-z0-9+/=\s]+$/i;
+const UNSAFE_PROTOCOL = /^[a-z][a-z\d+.-]*:/i;
+
+function escapeAttribute(value = '') {
+  return String(value)
+    .replace(/&(?!(?:#\d+|#x[a-f\d]+|[a-z][a-z\d]+);)/gi, '&amp;')
+    .replace(/"/g, '&quot;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function isSafeImageHref(href) {
+  if (typeof href !== 'string') return false;
+
+  const trimmed = href.trim();
+  if (!trimmed || /[\u0000-\u001f\u007f]/.test(trimmed)) return false;
+  if (/^https?:\/\//i.test(trimmed)) return true;
+  if (SAFE_DATA_IMAGE.test(trimmed)) return true;
+  if (trimmed.startsWith('//')) return false;
+
+  return !UNSAFE_PROTOCOL.test(trimmed);
+}
+
+export function createNotionRenderer({
+  imageMode = 'render',
+  resolveImageHref = () => null,
+} = {}) {
+  return {
   heading(text, level) {
     return `<h${level}>${text}</h${level}>\n`;
   },
@@ -62,4 +89,17 @@ export const notionRenderer = {
   link(href, title, text) {
     return `<a href="${href}">${text}</a>`;
   },
-};
+
+  image(href, title, text) {
+    if (imageMode === 'omit') return '';
+
+    const resolvedHref = resolveImageHref(href) || href;
+    if (!isSafeImageHref(resolvedHref)) return '';
+
+    const titleAttribute = title ? ` title="${escapeAttribute(title)}"` : '';
+    return `<img src="${escapeAttribute(resolvedHref.trim())}" alt="${escapeAttribute(text)}"${titleAttribute}>\n`;
+  },
+  };
+}
+
+export const notionRenderer = createNotionRenderer();

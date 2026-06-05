@@ -1,206 +1,200 @@
-# Markdown → Notion Converter
+# Markdown to Notion Converter
 
-마크다운 파일을 Notion에 바로 붙여넣기 가능한 형태로 변환하는 Electron 데스크톱 앱
+Markdown 문서를 Notion에 붙여넣기 좋은 HTML로 변환하는 Electron 데스크톱 앱입니다.
 
----
+왼쪽에는 원본 Markdown을 편집하고, 오른쪽에는 Notion에 가까운 형태의 미리보기를 표시합니다. 변환된 HTML은 클립보드에 `text/html`로 복사할 수 있고, 같은 미리보기 결과를 PDF로 저장할 수도 있습니다.
 
-## 문제 정의
+## 주요 기능
 
-마크다운(`.md`) 파일의 내용을 복사해서 Notion에 붙여넣으면, Notion이 전체 내용을 **코드블록 하나로 감싸버린다**. 헤딩, 불릿 리스트, 코드블록 등 문서 구조가 모두 사라지고, 다시 수작업으로 재포맷팅해야 하는 문제가 발생한다.
+- Markdown 파일 열기: `.md`, `.markdown` 파일을 불러옵니다.
+- 직접 편집: 왼쪽 편집창에서 Markdown을 바로 수정할 수 있습니다.
+- 실시간 미리보기: 오른쪽 패널에 변환 결과를 표시합니다.
+- Notion 복사: Notion에서 블록 구조로 붙여넣기 쉬운 HTML을 클립보드에 복사합니다.
+- PDF 저장: 현재 미리보기 결과를 A4 PDF로 저장합니다.
+- 이미지 삽입: URL 이미지, 파일 드롭, 클립보드 이미지 붙여넣기를 지원합니다.
 
-```
-# 제목          →   (코드블록 안에)
-- 항목 1             # 제목
-- 항목 2             - 항목 1
-```python            - 항목 2
-print("hi")          ```python
-```                  print("hi")
-                     ```
-```
+## 지원하는 Markdown 요소
 
-### 원인
+- 제목: `#`, `##`, `###`
+- 문단
+- 순서/비순서 목록
+- 코드 블록과 인라인 코드
+- 인용문
+- 구분선
+- 표
+- 굵게, 기울임, 취소선
+- 링크
+- 이미지
 
-Notion은 붙여넣기 시 클립보드의 **`text/html` MIME 타입을 우선 파싱**한다. 파일 복사나 텍스트 에디터에서 복사한 내용은 `text/plain`으로만 전달되므로, Notion이 raw 텍스트를 코드블록으로 처리한다.
+## 이미지 처리 방식
 
----
+이미지는 편집 편의성을 위해 원본 Markdown에 긴 URL이나 data URL을 직접 넣지 않습니다.
 
-## 해결 방식
+이미지를 삽입하면 원본에는 다음처럼 짧은 내부 참조만 들어갑니다.
 
-```
-마크다운 파일 → 파싱(marked) → Notion 호환 HTML 생성 → 클립보드(text/html) → Notion Ctrl+V
-```
-
-마크다운을 Notion이 이해하는 HTML 구조로 변환한 뒤, Electron의 클립보드 API를 통해 `text/html` 형식으로 복사한다. Notion에서 붙여넣기하면 HTML을 읽어 적절한 Notion 블록으로 자동 변환된다.
-
-| 마크다운 | 변환 HTML | Notion 블록 |
-|---------|-----------|------------|
-| `# 제목` | `<h1>` | Heading 1 |
-| `- 항목` | `<ul><li>` | Bulleted list |
-| ` ```code``` ` | `<pre><code>` | Code block |
-| `> 인용` | `<blockquote>` | Quote |
-| `---` | `<hr>` | Divider |
-| `\| 표 \|` | `<table>` | Table |
-
----
-
-## 기술 스택
-
-| 구분 | 기술 | 역할 |
-|------|------|------|
-| **런타임** | Electron | 데스크톱 앱 프레임워크, 클립보드 HTML 쓰기 API 제공 |
-| **마크다운 파서** | marked v9+ | 마크다운 AST 파싱, 커스텀 렌더러로 Notion 호환 HTML 생성 |
-| **UI** | HTML / CSS / JavaScript | 좌우 분할 미리보기, 파일 드래그 & 드롭 |
-| **패키징** | electron-builder | Windows NSIS 인스톨러 생성 |
-
----
-
-## 아키텍처
-
-```
-┌──────────────────────────────────────────────────────┐
-│                   Electron App                        │
-│                                                       │
-│  ┌─────────────────┐      ┌──────────────────────┐   │
-│  │  Main Process   │      │  Renderer Process    │   │
-│  │  (Node.js)      │      │  (Chromium)          │   │
-│  │                 │      │                      │   │
-│  │  - 파일 시스템   │ IPC  │  - 파일 드래그&드롭  │   │
-│  │  - clipboard    │◄────►│  - 좌우 분할 미리보기 │   │
-│  │    .write(html) │      │  - 복사 버튼 UI      │   │
-│  │  - 파일 다이얼로그│      │                      │   │
-│  └─────────────────┘      └──────────────────────┘   │
-│           │                         │                 │
-│           └──────────┬──────────────┘                 │
-│                      ▼                                │
-│           ┌─────────────────────┐                     │
-│           │   Converter Module  │                     │
-│           │                     │                     │
-│           │  marked + Custom    │                     │
-│           │  Renderer           │                     │
-│           │                     │                     │
-│           │  .md → HTML         │                     │
-│           └─────────────────────┘                     │
-└──────────────────────────────────────────────────────┘
-                       │
-                       ▼
-              OS Clipboard (text/html)
-                       │
-                       ▼
-               Notion → Ctrl+V → 블록 생성
+```md
+![image](mdc-image:1760000000000-1)
 ```
 
-### 주요 처리 흐름
+앱 내부에서는 이 참조와 실제 이미지 정보를 따로 보관합니다.
 
+### URL 이미지
+
+상단의 `Insert image URL` 버튼을 누르면 URL과 alt text를 입력하는 폼이 열립니다.
+
+입력한 URL은 원본 Markdown에 직접 들어가지 않고, 내부 이미지 자산으로 등록됩니다. 원본에는 `mdc-image:*` 참조만 삽입됩니다.
+
+### 파일 이미지
+
+편집 영역에 이미지 파일을 드롭하거나 클립보드에서 이미지를 붙여넣으면 내부 이미지 자산으로 등록됩니다.
+
+지원 형식:
+
+- PNG
+- JPEG
+- GIF
+- WebP
+
+파일 크기 제한:
+
+- 5 MB 이하
+
+### 미리보기와 PDF
+
+미리보기와 PDF 저장에서는 내부 이미지 참조를 실제 이미지 URL 또는 data URL로 해석해서 이미지를 표시합니다.
+
+### Notion 복사
+
+Notion 복사에서는 이미지를 의도적으로 제외합니다.
+
+클립보드에 들어가는 `text/html`과 `text/plain` 모두에서 다음 항목을 제거합니다.
+
+- `<img>` 태그
+- 긴 data URL
+- 원본 이미지 URL
+- `mdc-image:*` 내부 참조
+
+이 정책은 이미지가 포함된 큰 문서를 복사할 때 클립보드 내용이 지나치게 커져 Notion 붙여넣기가 불안정해지는 문제를 피하기 위한 것입니다.
+
+## 사용 방법
+
+1. 앱을 실행합니다.
+2. Markdown 파일을 열거나 왼쪽 편집창에 내용을 입력합니다.
+3. 필요한 경우 이미지를 삽입합니다.
+4. 오른쪽 미리보기를 확인합니다.
+5. Notion에 붙여넣을 내용은 `Notion으로 복사` 버튼을 사용합니다.
+6. PDF가 필요하면 `PDF로 저장` 버튼을 사용합니다.
+
+## 프로젝트 구조
+
+```text
+src/
+  main/
+    clipboardManager.js   # 클립보드 쓰기
+    fileManager.js        # Markdown 파일 열기
+    ipc.js                # IPC 핸들러 등록
+    pdfExporter.js        # PDF 저장
+  preload/
+    index.js              # Renderer에 안전한 API 노출
+  renderer/
+    index.html
+    src/
+      main.js             # 앱 초기화와 상태 연결
+      components/
+        FileBar.js        # 파일 열기와 이미지 URL 삽입 UI
+        SplitPane.js      # 편집창, 미리보기, 드롭/붙여넣기 처리
+        CopyButton.js     # Notion 복사 버튼
+        PdfButton.js      # PDF 저장 버튼
+      converter/
+        index.js          # Markdown 변환 진입점
+        notionRenderer.js # Notion 호환 HTML 렌더러
+      styles/
+        main.css
+tests/
+  converter/
+    notionRenderer.test.js
+  main/
+    pdfExporter.test.js
 ```
-1. [파일 열기] 버튼 또는 .md 파일 드래그
-        │
-        ▼
-2. Main Process: fs.readFile() → 마크다운 문자열 로드
-        │
-        ▼
-3. Converter: marked(markdown, { renderer }) → Notion 호환 HTML
-        │
-        ▼
-4. Renderer Process: 좌측 원본 / 우측 변환 미리보기 렌더링
-        │
-        ▼
-5. [Notion에 복사] 클릭
-        │
-        ▼
-6. Main Process: clipboard.write({ html, text }) → 클립보드 복사
-        │
-        ▼
-7. Notion 페이지에서 Ctrl+V → Notion 블록 자동 생성
+
+## 변환 흐름
+
+```text
+Markdown 입력
+  -> marked 파싱
+  -> Notion 호환 HTML 렌더링
+  -> 미리보기 표시
+  -> 클립보드 복사 또는 PDF 저장
 ```
 
----
+Notion 복사와 미리보기/PDF는 이미지 처리 정책이 다릅니다.
 
-## 핵심 구현
+```text
+미리보기/PDF:
+  mdc-image:* -> 실제 이미지 URL/data URL -> <img>
 
-### 클립보드 HTML 복사 (Electron)
-
-```javascript
-const { clipboard } = require('electron');
-
-clipboard.write({
-  html: notionCompatibleHtml,  // text/html — Notion이 우선 파싱
-  text: rawMarkdown            // text/plain — 폴백
-});
+Notion 복사:
+  이미지 토큰 -> 제거
 ```
 
-### marked 커스텀 렌더러
+## 개발 환경
 
-```javascript
-const renderer = new marked.Renderer();
+필요한 런타임:
 
-renderer.heading = (text, level) =>
-  `<h${level}>${text}</h${level}>`;
+- Node.js
+- npm
 
-renderer.list = (body, ordered) =>
-  ordered ? `<ol>${body}</ol>` : `<ul>${body}</ul>`;
-
-renderer.code = (code, language) =>
-  `<pre><code class="language-${language || ''}">${code}</code></pre>`;
-
-renderer.blockquote = (quote) =>
-  `<blockquote>${quote}</blockquote>`;
-```
-
----
-
-## 화면 구성
-
-```
-┌─────────────────────────────────────────────┐
-│  Markdown → Notion Converter                 │
-├─────────────────────────────────────────────┤
-│  [파일 열기]   example.md  (2.3 KB)          │
-├───────────────────┬─────────────────────────┤
-│  원본 마크다운     │  변환 미리보기            │
-│                   │                          │
-│  # 제목           │  제목 (H1 스타일)         │
-│  - 항목 1         │  • 항목 1                │
-│  - 항목 2         │  • 항목 2                │
-│  ```python        │  ┌────────────────┐      │
-│  print("hello")   │  │ print("hello") │      │
-│  ```              │  └────────────────┘      │
-│                   │                          │
-├───────────────────┴─────────────────────────┤
-│           [📋 Notion에 복사]                 │
-│       ✅ 클립보드에 복사되었습니다!            │
-└─────────────────────────────────────────────┘
-```
-
----
-
-## 지원 마크다운 요소
-
-- [x] 헤딩 (H1 ~ H3)
-- [x] 불릿 리스트 / 번호 목록
-- [x] 코드 블록 (언어 하이라이팅 메타 보존)
-- [x] 인라인 코드
-- [x] 인용 블록
-- [x] 구분선
-- [x] 테이블
-- [x] 볼드 / 이탤릭 / 취소선
-- [x] 링크
-- [ ] 이미지 (v1.1 예정)
-- [ ] Notion 전용 블록 Callout/Toggle (v1.1 예정)
-
----
-
-## 로컬 실행
+의존성 설치:
 
 ```bash
-git clone https://github.com/your-username/markdown-to-notion.git
-cd markdown-to-notion
 npm install
-npm start
 ```
 
-## 빌드 (Windows)
+개발 실행:
+
+```bash
+npm run dev
+```
+
+테스트:
+
+```bash
+npm test
+```
+
+빌드:
 
 ```bash
 npm run build
-# dist/Markdown-to-Notion-Setup.exe 생성
 ```
+
+패키징:
+
+```bash
+npm run package
+```
+
+## 테스트 범위
+
+현재 테스트는 다음 항목을 확인합니다.
+
+- 제목, 목록, 코드, 인용문, 표 등 Markdown 변환
+- 코드 블록 HTML 이스케이프
+- 이미지 URL 렌더링
+- 내부 이미지 참조 렌더링
+- Notion 복사용 이미지 제거 모드
+- plain text Markdown에서 이미지 문법 제거
+- PDF 파일명 정규화와 저장 흐름
+
+## 현재 제한 사항
+
+- `mdc-image:*` 내부 참조는 앱 세션의 메모리 자산에 의존합니다.
+- 앱을 종료하거나 Markdown만 별도로 저장하면 드롭/붙여넣기 이미지 데이터는 함께 보존되지 않습니다.
+- Notion 복사에서는 이미지가 제외됩니다.
+- 로컬 이미지까지 영구 보존하려면 문서 옆 `.assets` 폴더에 이미지를 저장하는 기능이 추가로 필요합니다.
+
+## 보안 메모
+
+- Renderer에는 `ipcRenderer`를 직접 노출하지 않고, preload에서 제한된 API만 제공합니다.
+- 이미지 렌더링은 안전한 URL/data URL만 허용합니다.
+- 위험한 이미지 프로토콜은 렌더링하지 않습니다.
