@@ -1,56 +1,67 @@
-const STATE = {
-  idle: { label: 'Notion에 복사', feedback: '', cls: '' },
-  copying: { label: '복사 중...', feedback: '', cls: 'loading' },
-  success: { label: 'Notion에 복사', feedback: '복사 완료', cls: 'success' },
-  error: { label: 'Notion에 복사', feedback: '복사 실패', cls: 'error' },
-};
-
 export class CopyButton {
-  constructor(container, { getHtml, getMarkdown }) {
+  constructor(container, { target, label, getHtml, getText }) {
     this.container = container;
+    this.target = target;
+    this.label = label;
     this.getHtml = getHtml;
-    this.getMarkdown = getMarkdown;
+    this.getText = getText;
     this._state = 'idle';
+    this._enabled = false;
+    this._resetTimer = null;
     this._render();
     this._bindEvents();
   }
 
   _render() {
     this.container.innerHTML = `
-      <button id="copy-btn" class="btn btn-copy" disabled>Notion에 복사</button>
-      <span id="copy-feedback" class="action-feedback"></span>
+      <button class="btn btn-copy btn-${this.target}" disabled>${this.label}</button>
+      <span class="action-feedback"></span>
     `;
   }
 
   _bindEvents() {
-    this.container.querySelector('#copy-btn').addEventListener('click', async () => {
+    this.container.querySelector('button').addEventListener('click', async () => {
       if (this._state === 'copying') return;
 
       const html = this.getHtml();
-      const text = this.getMarkdown();
+      const text = this.getText();
       if (!html) return;
 
+      window.clearTimeout(this._resetTimer);
       this._setState('copying');
       try {
-        const result = await window.api.copyHtml(html, text);
+        const result = await window.api.writeClipboard({ html, text, target: this.target });
         this._setState(result.success ? 'success' : 'error');
       } catch {
         this._setState('error');
       }
-      setTimeout(() => this._setState('idle'), 2000);
+      this._resetTimer = window.setTimeout(() => this._setState('idle'), 2000);
     });
   }
 
   _setState(state) {
     this._state = state;
-    const s = STATE[state];
-    const btn = this.container.querySelector('#copy-btn');
-    const feedback = this.container.querySelector('#copy-feedback');
-    btn.textContent = s.label;
-    btn.className = `btn btn-copy${s.cls ? ' btn-' + s.cls : ''}`;
-    feedback.textContent = s.feedback;
+    const config = {
+      idle: { label: this.label, feedback: '', cls: '' },
+      copying: { label: '복사 중...', feedback: '', cls: 'loading' },
+      success: { label: this.label, feedback: '복사 완료', cls: 'success' },
+      error: { label: this.label, feedback: '복사 실패', cls: 'error' },
+    }[state];
+    const button = this.container.querySelector('button');
+    const feedback = this.container.querySelector('.action-feedback');
+    button.textContent = config.label;
+    button.className = `btn btn-copy btn-${this.target}${config.cls ? ' btn-' + config.cls : ''}`;
+    button.disabled = !this._enabled || state === 'copying';
+    feedback.textContent = config.feedback;
   }
 
-  enable() { this.container.querySelector('#copy-btn').disabled = false; }
-  disable() { this.container.querySelector('#copy-btn').disabled = true; }
+  enable() {
+    this._enabled = true;
+    this.container.querySelector('button').disabled = this._state === 'copying';
+  }
+
+  disable() {
+    this._enabled = false;
+    this.container.querySelector('button').disabled = true;
+  }
 }

@@ -1,6 +1,6 @@
 import { dialog, ipcMain } from 'electron';
 import { openDialog } from './fileManager.js';
-import { write } from './clipboardManager.js';
+import { writePayload } from './clipboardManager.js';
 import { exportPdf } from './pdfExporter.js';
 
 const MAX_SUGGESTED_NAME_LENGTH = 256;
@@ -17,8 +17,8 @@ export function registerIpcHandlers() {
     return openDialog();
   });
 
-  ipcMain.handle('clipboard:write', async (_event, { html, text }) => {
-    return write(html, text);
+  ipcMain.handle('clipboard:write', async (_event, payload) => {
+    return writePayload(payload);
   });
 
   ipcMain.handle('pdf:export', async (event, payload) => {

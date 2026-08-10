@@ -8,7 +8,7 @@ function createWindow() {
     height: 700,
     minWidth: 700,
     minHeight: 500,
-    title: 'Markdown → Notion Converter',
+    title: 'Markdown Converter',
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,

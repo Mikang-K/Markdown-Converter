@@ -26,6 +26,10 @@ describe('convertMarkdown — notionRenderer', () => {
       expect(result).toContain('<ol>');
       expect(result).toContain('<li>첫째</li>');
     });
+    it('preserves a non-default ordered list start number', () => {
+      const result = convertMarkdown('5. 다섯째\n6. 여섯째');
+      expect(result).toContain('<ol start="5">');
+    });
   });
 
   describe('Code', () => {

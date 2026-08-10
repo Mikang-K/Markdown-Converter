@@ -42,9 +42,9 @@ export class SplitPane {
         </div>
         <div class="divider"></div>
         <div class="preview-pane">
-          <div class="pane-header">변환 미리보기 (Notion 스타일)</div>
+          <div class="pane-header">변환 미리보기</div>
           <div class="preview-content" id="preview-content">
-            <div class="empty-hint">Notion 블록으로 변환된 결과가 여기에 표시됩니다</div>
+            <div class="empty-hint">변환된 결과가 여기에 표시됩니다</div>
           </div>
         </div>
       </div>
@@ -62,7 +62,7 @@ export class SplitPane {
       sourceEl.value = markdown;
     }
 
-    previewEl.innerHTML = html || '<div class="empty-hint">Notion 블록으로 변환된 결과가 여기에 표시됩니다</div>';
+    previewEl.innerHTML = html || '<div class="empty-hint">변환된 결과가 여기에 표시됩니다</div>';
   }
 
   getHtml() { return this._html; }

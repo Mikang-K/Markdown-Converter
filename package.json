@@ -1,7 +1,7 @@
 {
   "name": "markdown-to-notion",
-  "version": "1.0.0",
-  "description": "Markdown to Notion clipboard converter",
+  "version": "1.1.1",
+  "description": "Markdown converter for Notion, OneNote, and PDF",
   "author": "Markdown Converter",
   "main": "./out/main/index.js",
   "scripts": {
@@ -22,7 +22,7 @@
   },
   "build": {
     "appId": "com.user.md-to-notion",
-    "productName": "Markdown to Notion",
+    "productName": "Markdown Converter",
     "directories": {
       "output": "release"
     },

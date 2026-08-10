@@ -3,7 +3,12 @@ import { FileBar } from './components/FileBar.js';
 import { SplitPane } from './components/SplitPane.js';
 import { CopyButton } from './components/CopyButton.js';
 import { PdfButton } from './components/PdfButton.js';
-import { convertMarkdown, stripMarkdownImages } from './converter/index.js';
+import {
+  convertForNotion,
+  convertForOneNote,
+  convertForPreview,
+  stripMarkdownImages,
+} from './converter/index.js';
 
 const encoder = new TextEncoder();
 const DEFAULT_PDF_NAME = 'markdown-document.pdf';
@@ -23,13 +28,25 @@ function init() {
   copyBarEl.innerHTML = `
     <div class="copy-bar">
       <div id="copy-action" class="action-control"></div>
+      <div id="onenote-action" class="action-control"></div>
       <div id="pdf-action" class="action-control"></div>
     </div>
   `;
 
   const copyButton = new CopyButton(copyBarEl.querySelector('#copy-action'), {
-    getHtml: () => convertMarkdown(splitPane.getMarkdown(), { imageMode: 'omit' }),
-    getMarkdown: () => stripMarkdownImages(splitPane.getMarkdown()),
+    target: 'notion',
+    label: 'Notion에 복사',
+    getHtml: () => convertForNotion(splitPane.getMarkdown()),
+    getText: () => stripMarkdownImages(splitPane.getMarkdown()),
+  });
+
+  const oneNoteButton = new CopyButton(copyBarEl.querySelector('#onenote-action'), {
+    target: 'onenote',
+    label: 'OneNote에 복사',
+    getHtml: () => convertForOneNote(splitPane.getMarkdown(), {
+      resolveImageHref: (href) => splitPane.resolveImageHref(href),
+    }),
+    getText: () => stripMarkdownImages(splitPane.getMarkdown()),
   });
 
   const pdfButton = new PdfButton(copyBarEl.querySelector('#pdf-action'), {
@@ -42,16 +59,18 @@ function init() {
       splitPane.clearImageAssets();
     }
 
-    const html = convertMarkdown(markdown, {
+    const html = convertForPreview(markdown, {
       resolveImageHref: (href) => splitPane.resolveImageHref(href),
     });
     splitPane.update(markdown, html, { syncSource: source.syncSource !== false });
 
     if (html) {
       copyButton.enable();
+      oneNoteButton.enable();
       pdfButton.enable();
     } else {
       copyButton.disable();
+      oneNoteButton.disable();
       pdfButton.disable();
     }
 
